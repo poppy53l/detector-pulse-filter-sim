@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from .peaks import PeakEstimator, estimate_peak
+
 FloatArray = NDArray[np.float64]
 
 
@@ -17,7 +19,10 @@ class Metrics:
     baseline_rms: float
     peak_value: float
     peak_error_pct: float
-    peak_time_error_samples: int
+    peak_index: int
+    peak_offset_samples: float
+    peak_position_samples: float
+    peak_time_error_samples: float
     peak_time_error_us: float
 
 
@@ -44,6 +49,7 @@ def measure(
     true_peak_value: float,
     true_peak_index: int,
     baseline_end_s: float,
+    peak_estimator: PeakEstimator = "argmax",
 ) -> Metrics:
     """Measure noise and peak accuracy for a filtered signal."""
     if filtered.shape != t.shape:
@@ -53,18 +59,20 @@ def measure(
 
     mask = baseline_mask(t, end_s=baseline_end_s)
     baseline = filtered[mask]
-    peak_idx = int(np.argmax(filtered))
-    peak_value = float(filtered[peak_idx])
+    estimate = estimate_peak(filtered, method=peak_estimator)
     dt_us = float((t[1] - t[0]) * 1e6) if t.size > 1 else 0.0
 
-    peak_error_pct = ((peak_value - true_peak_value) / true_peak_value) * 100.0
-    timing_error_samples = peak_idx - true_peak_index
+    peak_error_pct = ((estimate.value - true_peak_value) / true_peak_value) * 100.0
+    timing_error_samples = estimate.position_samples - true_peak_index
     timing_error_us = timing_error_samples * dt_us
 
     return Metrics(
         baseline_rms=rms(baseline),
-        peak_value=peak_value,
+        peak_value=estimate.value,
         peak_error_pct=peak_error_pct,
+        peak_index=estimate.index,
+        peak_offset_samples=estimate.offset_samples,
+        peak_position_samples=estimate.position_samples,
         peak_time_error_samples=timing_error_samples,
         peak_time_error_us=timing_error_us,
     )
