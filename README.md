@@ -9,7 +9,7 @@ inspired by detector front-end signals; it is not measured data and it does not
 represent any specific experiment.
 
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/version-0.2.1-blue)
+![Version](https://img.shields.io/badge/version-0.2.2-blue)
 ![CI](https://github.com/poppy53l/detector-pulse-filter-sim/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
