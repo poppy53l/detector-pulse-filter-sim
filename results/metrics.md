@@ -1,20 +1,38 @@
-| noise level | SNR | filter | parameter | baseline RMS | peak | peak error (%) | timing error (samples) | timing error (us) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| low noise | 10 | none | - | 0.0900 | 1.0729 | +7.29 | 15 | +150.0 |
-| low noise | 10 | moving_average | window=5 | 0.0424 | 0.9739 | -2.61 | -3 | -30.0 |
-| low noise | 10 | moving_average | window=21 | 0.0259 | 0.9306 | -6.94 | 5 | +50.0 |
-| low noise | 10 | moving_average | window=61 | 0.0177 | 0.7724 | -22.76 | 14 | +140.0 |
-| low noise | 10 | exponential_smoothing | alpha=0.2 | 0.0336 | 0.9426 | -5.74 | 6 | +60.0 |
-| low noise | 10 | exponential_smoothing | alpha=0.05 | 0.0195 | 0.7544 | -24.56 | 26 | +260.0 |
-| medium noise | 5 | none | - | 0.2096 | 1.3344 | +33.44 | -4 | -40.0 |
-| medium noise | 5 | moving_average | window=5 | 0.1062 | 1.1173 | +11.73 | 13 | +130.0 |
-| medium noise | 5 | moving_average | window=21 | 0.0467 | 0.9928 | -0.72 | 5 | +50.0 |
-| medium noise | 5 | moving_average | window=61 | 0.0199 | 0.8071 | -19.29 | 17 | +170.0 |
-| medium noise | 5 | exponential_smoothing | alpha=0.2 | 0.0794 | 1.0627 | +6.27 | 15 | +150.0 |
-| medium noise | 5 | exponential_smoothing | alpha=0.05 | 0.0357 | 0.8062 | -19.38 | 28 | +280.0 |
-| high noise | 2.5 | none | - | 0.4070 | 1.8950 | +89.50 | 4 | +40.0 |
-| high noise | 2.5 | moving_average | window=5 | 0.1572 | 1.3229 | +32.29 | 5 | +50.0 |
-| high noise | 2.5 | moving_average | window=21 | 0.0721 | 1.0307 | +3.07 | 1 | +10.0 |
-| high noise | 2.5 | moving_average | window=61 | 0.0461 | 0.8310 | -16.90 | 18 | +180.0 |
-| high noise | 2.5 | exponential_smoothing | alpha=0.2 | 0.1186 | 1.2617 | +26.17 | 6 | +60.0 |
-| high noise | 2.5 | exponential_smoothing | alpha=0.05 | 0.0661 | 0.8241 | -17.59 | 35 | +350.0 |
+| noise level | SNR | filter | parameter | estimator | runs | baseline RMS | peak | peak error (%) | timing error (samples) | timing error (us) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| low noise | 10 | none | - | argmax | 50 | 0.0985 ± 0.0060 | 1.1556 ± 0.0521 | +15.56 ± 5.21 | +1.40 ± 4.53 | +14.0 ± 45.3 |
+| low noise | 10 | moving_average | window=5 | argmax | 50 | 0.0451 ± 0.0045 | 1.0401 ± 0.0391 | +4.01 ± 3.91 | +1.04 ± 3.26 | +10.4 ± 32.6 |
+| low noise | 10 | moving_average | window=21 | argmax | 50 | 0.0232 ± 0.0052 | 0.9664 ± 0.0245 | -3.36 ± 2.45 | +2.10 ± 1.62 | +21.0 ± 16.2 |
+| low noise | 10 | moving_average | window=61 | argmax | 50 | 0.0168 ± 0.0071 | 0.7998 ± 0.0142 | -20.02 ± 1.42 | +15.74 ± 1.10 | +157.4 ± 11.0 |
+| low noise | 10 | exponential_smoothing | alpha=0.2 | argmax | 50 | 0.0358 ± 0.0054 | 0.9960 ± 0.0336 | -0.40 ± 3.36 | +5.72 ± 4.04 | +57.2 ± 40.4 |
+| low noise | 10 | exponential_smoothing | alpha=0.05 | argmax | 50 | 0.0271 ± 0.0126 | 0.7719 ± 0.0175 | -22.81 ± 1.75 | +24.04 ± 3.53 | +240.4 ± 35.3 |
+| low noise | 10 | none | - | parabolic | 50 | 0.0985 ± 0.0060 | 1.1617 ± 0.0530 | +16.17 ± 5.30 | +1.41 ± 4.52 | +14.1 ± 45.2 |
+| low noise | 10 | moving_average | window=5 | parabolic | 50 | 0.0451 ± 0.0045 | 1.0414 ± 0.0393 | +4.14 ± 3.93 | +1.03 ± 3.26 | +10.3 ± 32.6 |
+| low noise | 10 | moving_average | window=21 | parabolic | 50 | 0.0232 ± 0.0052 | 0.9668 ± 0.0245 | -3.32 ± 2.45 | +2.10 ± 1.58 | +21.0 ± 15.8 |
+| low noise | 10 | moving_average | window=61 | parabolic | 50 | 0.0168 ± 0.0071 | 0.7999 ± 0.0142 | -20.01 ± 1.42 | +15.75 ± 0.99 | +157.5 ± 9.9 |
+| low noise | 10 | exponential_smoothing | alpha=0.2 | parabolic | 50 | 0.0358 ± 0.0054 | 0.9972 ± 0.0337 | -0.28 ± 3.37 | +5.64 ± 4.01 | +56.4 ± 40.1 |
+| low noise | 10 | exponential_smoothing | alpha=0.05 | parabolic | 50 | 0.0271 ± 0.0126 | 0.7721 ± 0.0175 | -22.79 ± 1.75 | +24.00 ± 3.50 | +240.0 ± 35.0 |
+| medium noise | 5 | none | - | argmax | 50 | 0.1992 ± 0.0118 | 1.3702 ± 0.1123 | +37.02 ± 11.23 | +2.98 ± 7.41 | +29.8 ± 74.1 |
+| medium noise | 5 | moving_average | window=5 | argmax | 50 | 0.0868 ± 0.0087 | 1.1095 ± 0.0557 | +10.95 ± 5.57 | +2.06 ± 5.35 | +20.6 ± 53.5 |
+| medium noise | 5 | moving_average | window=21 | argmax | 50 | 0.0426 ± 0.0089 | 0.9828 ± 0.0386 | -1.72 ± 3.86 | +2.90 ± 2.67 | +29.0 ± 26.7 |
+| medium noise | 5 | moving_average | window=61 | argmax | 50 | 0.0322 ± 0.0129 | 0.8030 ± 0.0268 | -19.70 ± 2.68 | +15.22 ± 1.37 | +152.2 ± 13.7 |
+| medium noise | 5 | exponential_smoothing | alpha=0.2 | argmax | 50 | 0.0674 ± 0.0087 | 1.0438 ± 0.0472 | +4.38 ± 4.72 | +7.30 ± 4.90 | +73.0 ± 49.0 |
+| medium noise | 5 | exponential_smoothing | alpha=0.05 | argmax | 50 | 0.0518 ± 0.0235 | 0.7848 ± 0.0251 | -21.52 ± 2.51 | +24.28 ± 4.65 | +242.8 ± 46.5 |
+| medium noise | 5 | none | - | parabolic | 50 | 0.1992 ± 0.0118 | 1.3798 ± 0.1113 | +37.98 ± 11.13 | +2.99 ± 7.38 | +29.9 ± 73.8 |
+| medium noise | 5 | moving_average | window=5 | parabolic | 50 | 0.0868 ± 0.0087 | 1.1124 ± 0.0559 | +11.24 ± 5.59 | +2.08 ± 5.35 | +20.8 ± 53.5 |
+| medium noise | 5 | moving_average | window=21 | parabolic | 50 | 0.0426 ± 0.0089 | 0.9833 ± 0.0385 | -1.67 ± 3.85 | +2.88 ± 2.69 | +28.8 ± 26.9 |
+| medium noise | 5 | moving_average | window=61 | parabolic | 50 | 0.0322 ± 0.0129 | 0.8032 ± 0.0269 | -19.68 ± 2.69 | +15.23 ± 1.32 | +152.3 ± 13.2 |
+| medium noise | 5 | exponential_smoothing | alpha=0.2 | parabolic | 50 | 0.0674 ± 0.0087 | 1.0455 ± 0.0473 | +4.55 ± 4.73 | +7.25 ± 4.85 | +72.5 ± 48.5 |
+| medium noise | 5 | exponential_smoothing | alpha=0.05 | parabolic | 50 | 0.0518 ± 0.0235 | 0.7855 ± 0.0252 | -21.45 ± 2.52 | +24.35 ± 4.62 | +243.5 ± 46.2 |
+| high noise | 2.5 | none | - | argmax | 50 | 0.3965 ± 0.0225 | 1.7688 ± 0.1955 | +76.88 ± 19.55 | +17.42 ± 57.04 | +174.2 ± 570.4 |
+| high noise | 2.5 | moving_average | window=5 | argmax | 50 | 0.1770 ± 0.0185 | 1.2240 ± 0.0880 | +22.40 ± 8.80 | +3.28 ± 7.93 | +32.8 ± 79.3 |
+| high noise | 2.5 | moving_average | window=21 | argmax | 50 | 0.0900 ± 0.0197 | 0.9936 ± 0.0682 | -0.64 ± 6.82 | +3.84 ± 6.07 | +38.4 ± 60.7 |
+| high noise | 2.5 | moving_average | window=61 | argmax | 50 | 0.0670 ± 0.0305 | 0.7968 ± 0.0503 | -20.32 ± 5.03 | +16.74 ± 2.86 | +167.4 ± 28.6 |
+| high noise | 2.5 | exponential_smoothing | alpha=0.2 | argmax | 50 | 0.1390 ± 0.0214 | 1.1191 ± 0.0844 | +11.91 ± 8.44 | +8.96 ± 7.06 | +89.6 ± 70.6 |
+| high noise | 2.5 | exponential_smoothing | alpha=0.05 | argmax | 50 | 0.1049 ± 0.0560 | 0.7930 ± 0.0494 | -20.70 ± 4.94 | +25.70 ± 8.47 | +257.0 ± 84.7 |
+| high noise | 2.5 | none | - | parabolic | 50 | 0.3965 ± 0.0225 | 1.7853 ± 0.1964 | +78.53 ± 19.64 | +17.43 ± 57.04 | +174.3 ± 570.4 |
+| high noise | 2.5 | moving_average | window=5 | parabolic | 50 | 0.1770 ± 0.0185 | 1.2306 ± 0.0885 | +23.06 ± 8.85 | +3.25 ± 7.97 | +32.5 ± 79.7 |
+| high noise | 2.5 | moving_average | window=21 | parabolic | 50 | 0.0900 ± 0.0197 | 0.9954 ± 0.0688 | -0.46 ± 6.88 | +3.84 ± 6.07 | +38.4 ± 60.7 |
+| high noise | 2.5 | moving_average | window=61 | parabolic | 50 | 0.0670 ± 0.0305 | 0.7974 ± 0.0502 | -20.26 ± 5.02 | +16.80 ± 2.81 | +168.0 ± 28.1 |
+| high noise | 2.5 | exponential_smoothing | alpha=0.2 | parabolic | 50 | 0.1390 ± 0.0214 | 1.1241 ± 0.0838 | +12.41 ± 8.38 | +8.95 ± 7.09 | +89.5 ± 70.9 |
+| high noise | 2.5 | exponential_smoothing | alpha=0.05 | parabolic | 50 | 0.1049 ± 0.0560 | 0.7942 ± 0.0495 | -20.58 ± 4.95 | +25.73 ± 8.47 | +257.3 ± 84.7 |
