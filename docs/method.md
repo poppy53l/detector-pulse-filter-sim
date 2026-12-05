@@ -48,8 +48,10 @@ the pulse itself. The discrete transfer function is
 H(omega) = sin(omega * W / 2) / (W * sin(omega / 2)),    omega = 2 * pi * f * dt
 ```
 
-which is close to 1 at low frequency and rolls off at high frequency. A wider
-window therefore reduces noise but biases a sharp peak low.
+which is close to 1 at low frequency and rolls off at high frequency. The
+symmetric kernel has zero phase, but smoothing is not shape-preserving: a
+wider window reduces noise, biases a sharp peak low, and can shift the maximum
+of an asymmetric pulse later.
 
 ## Exponential smoothing
 

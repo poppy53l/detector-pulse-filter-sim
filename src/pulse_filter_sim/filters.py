@@ -11,6 +11,9 @@ FloatArray = NDArray[np.float64]
 def moving_average(signal: FloatArray, window: int) -> FloatArray:
     """Apply a centered moving-average filter with edge padding.
 
+    The symmetric kernel has zero phase, but smoothing can still move the
+    maximum of an asymmetric pulse; a centered window is not shape-preserving.
+
     Zero padding (``mode='same'``) would make a constant signal dip at the
     boundaries and bias the baseline region, so the signal is edge-padded
     before the valid convolution. The output keeps the input length.

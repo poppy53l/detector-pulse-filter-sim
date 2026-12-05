@@ -9,7 +9,7 @@ inspired by detector front-end signals; it is not measured data and it does not
 represent any specific experiment.
 
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Version](https://img.shields.io/badge/version-0.2.1-blue)
 ![CI](https://github.com/poppy53l/detector-pulse-filter-sim/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -84,12 +84,13 @@ of independent realisations per level; the default is 50.
 | Filter | Settings | Property |
 |---|---|---|
 | None | — | raw noisy baseline |
-| Moving average | 5, 21, 61; sweep 3–101 | centered, zero phase |
+| Moving average | 5, 21, 61; sweep 3–101 | centered, symmetric kernel |
 | Exponential smoothing | α = 0.2, 0.05 | causal, introduces delay |
 
-The moving average is centered and edge-padded so it does not introduce a
-systematic time shift. The exponential smoother is causal, which makes its
-latency visible in the results.
+The moving-average window is centered on each sample and edge-padded so the
+output length and baseline level are preserved. Smoothing can still shift the
+measured peak of an asymmetric pulse, especially with wider windows. The
+exponential smoother is causal, which makes its latency explicit.
 
 ### Peak estimators
 
@@ -188,11 +189,15 @@ The full table for all levels, filters, and estimators is in
    `τ_decay = 600 µs`, so it averages over the decay and flattens the maximum.
    The result is a consistent **−20% peak bias** at all three noise levels.
 
-5. **The centered moving average does not add a systematic delay.** Its mean
-   timing error stays near zero (for example, +2.9 samples at medium noise)
-   while the timing spread falls from **7.4 to 2.7 samples**. The causal
-   exponential smoother behaves differently: at α = 0.05 it delays the peak by
-   about **24 samples** and biases it low by about **21%**.
+5. **The centered moving average shifts the measured peak of an asymmetric
+   pulse.** The window is centered, so its kernel has zero phase in the
+   frequency domain, but it is not shape-preserving: averaging a fast-rise,
+   slow-decay pulse pulls the maximum later. At medium noise the mean shift is
+   **+2.9 samples for window 21** and **+15.2 samples for window 61**. What the
+   centered window avoids is the large, predictable lag of a causal filter: the
+   exponential smoother at α = 0.05 delays the peak by **+24.4 samples**. The
+   moving average also reduces the timing spread from **7.4 to 2.7 samples** at
+   medium noise.
 
 6. **A better peak estimator is not automatically better.** Parabolic
    interpolation barely changes the medium-noise results: the pulse is

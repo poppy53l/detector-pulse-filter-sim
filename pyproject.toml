@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "detector-pulse-filter-sim"
-version = "0.2.0"
+version = "0.2.1"
 description = "Synthetic simulation of detector-pulse recovery from noise using simple digital filters."
 readme = "README.md"
 requires-python = ">=3.11"
