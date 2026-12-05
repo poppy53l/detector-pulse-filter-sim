@@ -28,7 +28,8 @@ noise, 19 at medium, and 21 at high**.
 
 At medium noise, the 21-sample window reduces the pre-pulse RMS from
 **0.199 ± 0.012** to **0.043 ± 0.009** (about **4.7×**) while holding the peak
-bias to **−1.7 ± 3.9%** and the timing spread to **2.9 ± 2.7 samples**.
+bias to **−1.7 ± 3.9%**. The estimated peak occurred **2.9 samples later on
+average**, with a **standard deviation of 2.7 samples**.
 
 Wider windows buy more noise reduction but **bias the peak low**: window 61
 cuts the RMS further but under-reads the peak by about **20%** at every noise
@@ -196,16 +197,16 @@ The full table for all levels, filters, and estimators is in
    **+2.9 samples for window 21** and **+15.2 samples for window 61**. What the
    centered window avoids is the large, predictable lag of a causal filter: the
    exponential smoother at α = 0.05 delays the peak by **+24.4 samples**. The
-   moving average also reduces the timing spread from **7.4 to 2.7 samples** at
-   medium noise.
+   moving average also reduces the timing standard deviation from **7.4 to
+   2.7 samples** at medium noise.
 
 6. **A better peak estimator is not automatically better.** Parabolic
    interpolation barely changes the medium-noise results: the pulse is
    oversampled (10 µs sampling against an 80 µs rise), so the three-point
-   parabola has little room to improve. It does reduce the timing spread
-   slightly in the lowest-jitter cases (for example, window 61 at low noise:
-   1.10 → 0.99 samples). At coarser sampling or with a sharper pulse, the gain
-   would be larger.
+   parabola has little room to improve. It does reduce the timing standard
+   deviation slightly in the lowest-jitter cases (for example, window 61 at low
+   noise: 1.10 → 0.99 samples). At coarser sampling or with a sharper pulse,
+   the gain would be larger.
 
 ## Reproduce
 
