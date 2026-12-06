@@ -30,6 +30,36 @@ def moving_average(signal: FloatArray, window: int) -> FloatArray:
     return np.convolve(padded, kernel, mode="valid")
 
 
+def matched_filter(signal: FloatArray, template: FloatArray) -> FloatArray:
+    """Correlate a signal with a known pulse shape and return an amplitude.
+
+    The output is the least-squares amplitude of ``template`` at each possible
+    start position, not the filtered waveform:
+
+        y[n] = sum_k x[n + k] * h[k] / sum_k h[k]^2
+
+    With ``x = A * h`` the output equals ``A`` at the start of the pulse, so the
+    scale is preserved and no separate calibration is needed. Because the
+    template spans the whole pulse, the output peak marks the pulse *onset*, not
+    the pulse maximum. That is why this filter is compared on amplitude bias and
+    timing jitter against its own response to the clean pulse; a pre-pulse
+    baseline RMS, as used for the local smoothers, has no clean region here.
+    """
+    if signal.ndim != 1 or template.ndim != 1:
+        raise ValueError("signal and template must be one-dimensional")
+    if template.size == 0:
+        raise ValueError("template must not be empty")
+    if template.size > signal.size:
+        raise ValueError("template must not be longer than the signal")
+    energy = float(np.sum(template * template))
+    if energy <= 0.0:
+        raise ValueError("template must not be all zeros")
+
+    full = np.correlate(signal, template, mode="full")
+    start = template.size - 1
+    return full[start : start + signal.size] / energy
+
+
 def exponential_smoothing(signal: FloatArray, alpha: float) -> FloatArray:
     """Apply a causal single-pole exponential smoother.
 

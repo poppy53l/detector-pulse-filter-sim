@@ -9,7 +9,7 @@ inspired by detector front-end signals; it is not measured data and it does not
 represent any specific experiment.
 
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/version-0.2.2-blue)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![CI](https://github.com/poppy53l/detector-pulse-filter-sim/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -22,9 +22,16 @@ represent any specific experiment.
 ## Short answer
 
 With **50 independent noise realisations per level**, a centered moving average
-remains the right filter family. Under a strict **1% peak-bias and 5-sample
-timing** constraint, the best window shifts with noise: **13 samples at low
-noise, 19 at medium, and 21 at high**.
+is the best of the *local* smoothers tested. Under a strict **1% peak-bias and
+5-sample timing** constraint, the best window shifts with noise: **13 samples at
+low noise, 19 at medium, and 21 at high**.
+
+But a local smoother is not the optimal filter. Adding the **matched filter** —
+the best linear estimator when the pulse shape is known — removes the peak bias
+(−3.32% → −0.01% at low noise) and cuts the timing jitter by about **4×**
+(2.69 → 0.68 samples at medium noise), at the cost of needing a reliable
+template. That comparison is in
+[Against the matched filter](#against-the-matched-filter).
 
 At medium noise, the 21-sample window reduces the pre-pulse RMS from
 **0.199 ± 0.012** to **0.043 ± 0.009** (about **4.7×**) while holding the peak
@@ -87,6 +94,7 @@ of independent realisations per level; the default is 50.
 | None | — | raw noisy baseline |
 | Moving average | 5, 21, 61; sweep 3–101 | centered, symmetric kernel |
 | Exponential smoothing | α = 0.2, 0.05 | causal, introduces delay |
+| Matched filter | the clean pulse as template | optimal linear filter for a known shape |
 
 The moving-average window is centered on each sample and edge-padded so the
 output length and baseline level are preserved. Smoothing can still shift the
@@ -169,6 +177,50 @@ The fixed 21-sample window is close to this optimum. At low noise it gives
 The full table for all levels, filters, and estimators is in
 [`results/metrics.md`](results/metrics.md).
 
+## Against the matched filter
+
+The sweep above only compares smoothing windows. A matched filter knows the pulse
+shape and integrates the whole waveform, so in white noise it is the best linear
+estimator available. It is the baseline a reviewer asks for, and it was missing
+from the first version of this study.
+
+![Matched filter](results/matched_filter.png)
+
+*Left: amplitude error over the 50 noise realisations at medium noise. Right:
+timing jitter (standard deviation) at each level. The matched filter is the dark
+series.*
+
+| Noise level | Filter | Amplitude bias | Timing jitter (std) |
+|---|---|---:|---:|
+| Low | Moving average, window 21 | −3.32 ± 2.45% | 1.58 samples |
+| Low | **Matched filter** | **−0.01 ± 1.64%** | **0.35 samples** |
+| Medium | Moving average, window 21 | −1.67 ± 3.85% | 2.69 samples |
+| Medium | **Matched filter** | **+0.03 ± 2.71%** | **0.68 samples** |
+| High | Moving average, window 21 | −0.46 ± 6.88% | 6.07 samples |
+| High | **Matched filter** | **−0.83 ± 5.58%** | **1.27 samples** |
+
+The matched filter removes the peak bias and reduces the timing jitter by
+roughly a factor of four at every noise level. The amplitude *spread* improves
+much less (−1.67 ± 3.85% → +0.03 ± 2.71%), because both estimators are limited by
+the same prefactor noise; what the matched filter buys is an unbiased amplitude
+and a sharper timing estimate.
+
+Two caveats keep this honest:
+
+- **The output peaks at the pulse onset, not at the maximum.** The template spans
+  the whole pulse, so its alignment is the onset. Timing is therefore measured
+  against each filter's own response to the clean pulse, not against the raw
+  maximum.
+- **The pre-pulse baseline RMS is not comparable.** A matched filter has no clean
+  pre-pulse region in its output; every output sample sees part of the pulse.
+  The comparison is on amplitude bias and timing jitter, the metrics both
+  estimators actually produce.
+
+This is an upper bound for a matched filter, not a practical recommendation: the
+template is the *exact* pulse used to generate the data. A real detector would
+have to estimate it from calibration data, and template mismatch is not studied
+here.
+
 ## What I found
 
 1. **Single-run numbers were fragile.** The no-filter peak bias at medium noise
@@ -208,6 +260,14 @@ The full table for all levels, filters, and estimators is in
    noise: 1.10 → 0.99 samples). At coarser sampling or with a sharper pulse,
    the gain would be larger.
 
+7. **The strongest filter was the one I did not test.** Comparing only smoothers
+   made "moving average is the right family" look like a result. It is a
+   statement about the comparison set. Against the matched filter, the 21-sample
+   average has a −1.67% amplitude bias and 2.69 samples of timing jitter where
+   the optimal filter has +0.03% and 0.68. The moving average is the right choice
+   only when the pulse shape is *unknown*; that is a different and more useful
+   claim.
+
 ## Reproduce
 
 ```bash
@@ -237,6 +297,9 @@ detector-pulse-filter-sim/
 │   └── method.md          # derivations, Monte Carlo procedure, assumptions
 ├── results/
 │   ├── filter_comparison.png
+│   ├── matched_filter.csv     # per-run paired comparison
+│   ├── matched_filter.md      # aggregate table
+│   ├── matched_filter.png     # amplitude and jitter comparison
 │   ├── metrics.csv            # per-run rows
 │   ├── metrics_summary.csv    # mean ± standard deviation
 │   ├── metrics.md
@@ -245,13 +308,13 @@ detector-pulse-filter-sim/
 │   ├── window_sweep.csv
 │   └── window_sweep.png
 ├── src/pulse_filter_sim/
-│   ├── filters.py      # moving average, exponential smoothing
+│   ├── filters.py      # moving average, exponential smoothing, matched filter
 │   ├── metrics.py      # baseline RMS, peak and timing error
 │   ├── noise.py        # Gaussian noise, SNR → sigma
 │   ├── peaks.py        # argmax and parabolic peak estimators
 │   ├── run.py          # simulation, plots, tables, CLI
 │   └── signal.py       # bi-exponential pulse, time axis
-├── tests/              # 29 unit tests
+├── tests/              # 33 unit tests
 └── pyproject.toml
 ```
 
@@ -265,9 +328,10 @@ detector-pulse-filter-sim/
   are not characterized.
 - **The “best” window is criterion-dependent.** A different weighting of
   amplitude and timing would select a different window.
-- **The parabolic estimator is local.** A matched filter or a full template fit
-  would use more information and could do better, at the cost of needing a
-  reliable template.
+- **The matched filter assumes the template is exact.** Template mismatch, shape
+  jitter, and amplitude-dependent rise times are not studied. In a real detector
+  the template must be estimated from calibration data, and that error would
+  degrade the matched filter more than the moving average.
 - **No trigger study.** The next question is how filter choice affects a
   threshold-based trigger, time walk, and false-alarm rate.
 

@@ -66,6 +66,33 @@ equivalent averaging window is `(2 - alpha) / alpha` samples. Its group delay
 is approximately `(1 - alpha) / alpha` samples. This is why `alpha = 0.05`
 suppresses noise well but shifts the peak late.
 
+## Matched filter
+
+The matched filter correlates the signal with a template `h` taken from the
+clean pulse, from its onset to the end of the record, and normalizes by the
+template energy:
+
+```text
+y[n] = sum_k x[n + k] * h[k] / sum_k h[k]^2
+```
+
+With `x = A * h` this returns `A` at the onset, so no separate amplitude
+calibration is needed. The output is the least-squares coefficient of the
+template at each possible start position, not a smoothed waveform.
+
+Two properties change how it must be compared with the local smoothers:
+
+- The maximum of `y` marks the pulse **onset**, not the pulse maximum, because
+  `h` spans the whole pulse. Timing is therefore measured against the filter's
+  own response to the clean pulse.
+- There is no pre-pulse region where the output is pure noise: every output
+  sample is a weighted sum over the template support, which includes the pulse.
+  Baseline RMS is not defined for this estimator, so it is compared on amplitude
+  bias and timing jitter instead.
+
+The filter uses the exact pulse as its template, so its error bars are a lower
+bound for a real detector that must estimate the template from calibration data.
+
 ## Peak estimators
 
 Two estimators are compared:
@@ -85,7 +112,8 @@ offset = 0.5 * (left - right) / (left - 2 * peak + right)
   position.
 
 The parabolic estimator only uses three samples. It is not a matched filter
-and it does not use the known pulse shape.
+and it does not use the known pulse shape; the matched filter is a separate
+estimator, described above.
 
 ## Monte Carlo procedure
 
@@ -119,4 +147,6 @@ weight amplitude and timing differently.
 - No baseline drift, 1/f noise, pile-up, saturation, or ADC quantization.
 - The Monte Carlo error bars describe the spread across the simulated seeds,
   not a systematic uncertainty of a real detector.
+- The matched filter uses the exact pulse as its template; template mismatch is
+  not modelled, so its advantage is an upper bound.
 - The sweep is limited to odd windows up to 101 samples (1.01 ms).

@@ -5,7 +5,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from pulse_filter_sim.filters import exponential_smoothing, moving_average
+from pulse_filter_sim.filters import (
+    exponential_smoothing,
+    matched_filter,
+    moving_average,
+)
+from pulse_filter_sim.signal import biexponential_pulse, time_axis
 
 
 def test_moving_average_preserves_constant_signal() -> None:
@@ -32,3 +37,40 @@ def test_exponential_smoothing_rejects_bad_alpha() -> None:
         exponential_smoothing(signal, alpha=0.0)
     with pytest.raises(ValueError):
         exponential_smoothing(signal, alpha=1.5)
+
+
+def _pulse_template() -> np.ndarray:
+    t = time_axis()
+    clean = biexponential_pulse(t)
+    onset = int(np.flatnonzero(clean > 0.0)[0])
+    return clean[onset:]
+
+
+def test_matched_filter_recovers_known_amplitude() -> None:
+    t = time_axis()
+    template = _pulse_template()
+    clean = biexponential_pulse(t, amplitude=2.5)
+    filtered = matched_filter(clean, template)
+    assert filtered.shape == clean.shape
+    assert np.isclose(float(np.max(filtered)), 2.5)
+
+
+def test_matched_filter_scales_with_template_amplitude() -> None:
+    t = time_axis()
+    template = _pulse_template()
+    noisy = np.random.default_rng(3).normal(0.0, 0.05, t.size) + biexponential_pulse(t)
+    base = matched_filter(noisy, template)
+    scaled = matched_filter(noisy, 7.0 * template)
+    # The output is the coefficient c in x ~= c * template, so a template that
+    # is seven times larger yields a coefficient seven times smaller.
+    assert np.allclose(base, 7.0 * scaled)
+
+
+def test_matched_filter_rejects_invalid_inputs() -> None:
+    signal = np.ones(50, dtype=np.float64)
+    with pytest.raises(ValueError):
+        matched_filter(signal, np.zeros(10, dtype=np.float64))
+    with pytest.raises(ValueError):
+        matched_filter(signal, np.ones(51, dtype=np.float64))
+    with pytest.raises(ValueError):
+        matched_filter(signal, np.ones(0, dtype=np.float64))

@@ -15,10 +15,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from numpy.typing import NDArray  # noqa: E402
 
-from .filters import exponential_smoothing, moving_average  # noqa: E402
+from .filters import exponential_smoothing, matched_filter, moving_average  # noqa: E402
 from .metrics import Metrics, measure  # noqa: E402
 from .noise import add_gaussian_noise, sigma_for_peak_snr  # noqa: E402
-from .peaks import PeakEstimator  # noqa: E402
+from .peaks import PeakEstimator, estimate_peak  # noqa: E402
 from .signal import biexponential_pulse, peak_index, time_axis  # noqa: E402
 
 FloatArray = NDArray[np.float64]
@@ -30,6 +30,7 @@ NOISE_LEVELS = (
 )
 WINDOWS = (5, 21, 61)
 ALPHAS = (0.2, 0.05)
+MATCHED_WINDOW = 21  # the fixed moving average kept as the matched-filter baseline
 ESTIMATORS: tuple[PeakEstimator, ...] = ("argmax", "parabolic")
 LEVEL_COLORS = {
     "low noise": "#2a9d8f",
@@ -95,6 +96,31 @@ class SweepPoint:
     peak_error_pct_std: float
     timing_error_samples_mean: float
     timing_error_samples_std: float
+
+
+@dataclass(frozen=True, slots=True)
+class MatchedRun:
+    """One paired moving-average / matched-filter run."""
+
+    noise_level: str
+    repeat: int
+    filter_name: str
+    amplitude_error_pct: float
+    timing_offset_samples: float
+
+
+@dataclass(frozen=True, slots=True)
+class MatchedSummary:
+    """Paired comparison against the optimal linear filter for a known shape."""
+
+    noise_level: str
+    snr: float
+    filter_name: str
+    runs: int
+    amplitude_error_pct_mean: float
+    amplitude_error_pct_std: float
+    timing_offset_samples_mean: float
+    timing_offset_samples_std: float
 
 
 def _mean_std(values: list[float]) -> tuple[float, float]:
@@ -273,6 +299,158 @@ def _collect_sweep(
                 )
             )
     return sweep
+
+
+def _matched_template(clean: FloatArray) -> FloatArray:
+    """Return the clean pulse from its onset, for use as a template."""
+    onset = int(np.flatnonzero(clean > 0.0)[0])
+    return clean[onset:]
+
+
+def _collect_matched(
+    *,
+    clean: FloatArray,
+    true_peak_value: float,
+    noisy_by_level: dict[str, list[FloatArray]],
+) -> list[MatchedRun]:
+    """Compare the fixed moving average with the matched filter, paired by run."""
+    template = _matched_template(clean)
+    ma_reference = estimate_peak(
+        moving_average(clean, MATCHED_WINDOW), method="parabolic"
+    ).position_samples
+    mf_reference = estimate_peak(
+        matched_filter(clean, template), method="parabolic"
+    ).position_samples
+
+    runs: list[MatchedRun] = []
+    for label, _ in NOISE_LEVELS:
+        for repeat, noisy in enumerate(noisy_by_level[label]):
+            paired = (
+                (
+                    f"moving average {MATCHED_WINDOW}",
+                    moving_average(noisy, MATCHED_WINDOW),
+                    ma_reference,
+                ),
+                ("matched filter", matched_filter(noisy, template), mf_reference),
+            )
+            for name, filtered, reference in paired:
+                estimate = estimate_peak(filtered, method="parabolic")
+                runs.append(
+                    MatchedRun(
+                        noise_level=label,
+                        repeat=repeat,
+                        filter_name=name,
+                        amplitude_error_pct=(
+                            (estimate.value - true_peak_value) / true_peak_value * 100.0
+                        ),
+                        timing_offset_samples=estimate.position_samples - reference,
+                    )
+                )
+    return runs
+
+
+def _aggregate_matched(runs: list[MatchedRun]) -> list[MatchedSummary]:
+    groups: dict[tuple[str, str], list[MatchedRun]] = {}
+    for run in runs:
+        groups.setdefault((run.noise_level, run.filter_name), []).append(run)
+
+    summaries: list[MatchedSummary] = []
+    for (label, filter_name), group in groups.items():
+        amplitude_mean, amplitude_std = _mean_std(
+            [r.amplitude_error_pct for r in group]
+        )
+        timing_mean, timing_std = _mean_std([r.timing_offset_samples for r in group])
+        snr = next(snr for level, snr in NOISE_LEVELS if level == label)
+        summaries.append(
+            MatchedSummary(
+                noise_level=label,
+                snr=snr,
+                filter_name=filter_name,
+                runs=len(group),
+                amplitude_error_pct_mean=amplitude_mean,
+                amplitude_error_pct_std=amplitude_std,
+                timing_offset_samples_mean=timing_mean,
+                timing_offset_samples_std=timing_std,
+            )
+        )
+    return summaries
+
+
+def _plot_matched(runs: list[MatchedRun], output_dir: Path) -> None:
+    names = (f"moving average {MATCHED_WINDOW}", "matched filter")
+    colors = {names[0]: "#e76f51", names[1]: "#264653"}
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
+
+    medium = [run for run in runs if run.noise_level == "medium noise"]
+    for name in names:
+        values = [run.amplitude_error_pct for run in medium if run.filter_name == name]
+        axes[0].hist(values, bins=15, alpha=0.55, color=colors[name], label=name)
+    axes[0].set_xlabel("Amplitude error (%)")
+    axes[0].set_ylabel("Runs")
+    axes[0].set_title("Amplitude error, medium noise")
+    axes[0].axvline(0.0, color="0.3", linewidth=0.8)
+    axes[0].legend(fontsize=8)
+    axes[0].grid(alpha=0.2)
+
+    levels = [label for label, _ in NOISE_LEVELS]
+    for name in names:
+        stds: list[float] = []
+        for label in levels:
+            subset = [
+                run
+                for run in runs
+                if run.noise_level == label and run.filter_name == name
+            ]
+            stds.append(_mean_std([run.timing_offset_samples for run in subset])[1])
+        axes[1].plot(levels, stds, marker="o", color=colors[name], label=name)
+    axes[1].set_ylabel("Timing jitter (samples, std)")
+    axes[1].set_title("Timing jitter by noise level")
+    axes[1].legend(fontsize=8)
+    axes[1].grid(alpha=0.2)
+
+    fig.suptitle("Matched filter against the fixed moving average")
+    fig.tight_layout()
+    fig.savefig(output_dir / "matched_filter.png", dpi=160)
+    plt.close(fig)
+
+
+def _write_matched_csv(runs: list[MatchedRun], path: Path) -> None:
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(asdict(runs[0]).keys()))
+        writer.writeheader()
+        for row in runs:
+            writer.writerow(asdict(row))
+
+
+def _write_matched_markdown(summaries: list[MatchedSummary], path: Path) -> None:
+    headers = [
+        "noise level",
+        "filter",
+        "runs",
+        "amplitude bias (%)",
+        "timing jitter (samples)",
+    ]
+    lines = [
+        "| " + " | ".join(headers) + " |",
+        "| " + " | ".join(["---"] * len(headers)) + " |",
+    ]
+    for row in summaries:
+        lines.append(
+            "| "
+            + " | ".join(
+                [
+                    row.noise_level,
+                    row.filter_name,
+                    str(row.runs),
+                    f"{row.amplitude_error_pct_mean:+.2f} ± "
+                    f"{row.amplitude_error_pct_std:.2f}",
+                    f"{row.timing_offset_samples_mean:+.2f} ± "
+                    f"{row.timing_offset_samples_std:.2f}",
+                ]
+            )
+            + " |"
+        )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _best_window(
@@ -535,7 +713,11 @@ def _write_markdown(summaries: list[Summary], path: Path) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def print_summary(summaries: list[Summary], sweep: list[SweepPoint]) -> None:
+def print_summary(
+    summaries: list[Summary],
+    sweep: list[SweepPoint],
+    matched: list[MatchedSummary],
+) -> None:
     """Print a compact human-readable summary."""
     for row in summaries:
         print(
@@ -560,6 +742,16 @@ def print_summary(summaries: list[Summary], sweep: list[SweepPoint]) -> None:
                 f"peak_err={best.peak_error_pct_mean:+.2f}%  "
                 f"dt={best.timing_error_samples_mean:+.2f} samp"
             )
+    print("\nMatched filter against the fixed moving average (parabolic estimate):")
+    print("  amplitude error is relative to the true peak; timing jitter is the")
+    print("  standard deviation about each filter's own response to the clean pulse")
+    for row in matched:
+        print(
+            f"  {row.noise_level:12} {row.filter_name:20} "
+            f"amp={row.amplitude_error_pct_mean:+.2f}±"
+            f"{row.amplitude_error_pct_std:.2f}%  "
+            f"jitter={row.timing_offset_samples_std:.2f} samp"
+        )
 
 
 def simulate(
@@ -568,7 +760,7 @@ def simulate(
     repeats: int = 50,
     sweep_max: int = 101,
     output_dir: Path,
-) -> tuple[list[RunResult], list[Summary], list[SweepPoint]]:
+) -> tuple[list[RunResult], list[Summary], list[SweepPoint], list[MatchedSummary]]:
     """Run the full comparison and save figures/tables."""
     if seed < 0:
         raise ValueError("seed must be non-negative")
@@ -626,14 +818,23 @@ def simulate(
         noisy_by_level=noisy_by_level,
         sweep_max=sweep_max,
     )
+    matched_runs = _collect_matched(
+        clean=clean,
+        true_peak_value=true_peak,
+        noisy_by_level=noisy_by_level,
+    )
+    matched_summaries = _aggregate_matched(matched_runs)
 
     _plot_window_sweep(sweep, output_dir)
     _plot_pareto(sweep, output_dir)
+    _plot_matched(matched_runs, output_dir)
     _write_runs_csv(runs, output_dir / "metrics.csv")
     _write_summary_csv(summaries, output_dir / "metrics_summary.csv")
     _write_sweep_csv(sweep, output_dir / "window_sweep.csv")
+    _write_matched_csv(matched_runs, output_dir / "matched_filter.csv")
     _write_markdown(summaries, output_dir / "metrics.md")
-    return runs, summaries, sweep
+    _write_matched_markdown(matched_summaries, output_dir / "matched_filter.md")
+    return runs, summaries, sweep, matched_summaries
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -663,7 +864,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        _, summaries, sweep = simulate(
+        _, summaries, sweep, matched = simulate(
             seed=args.seed,
             repeats=args.repeats,
             sweep_max=args.sweep_max,
@@ -672,7 +873,7 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         parser.error(str(exc))
 
-    print_summary(summaries, sweep)
+    print_summary(summaries, sweep, matched)
     print(f"\nWrote results to {args.output_dir}/")
     return 0
 
