@@ -293,6 +293,7 @@ or `--seed N` to explore other settings.
 
 ```text
 detector-pulse-filter-sim/
+├── CHANGELOG.md
 ├── docs/
 │   └── method.md          # derivations, Monte Carlo procedure, assumptions
 ├── results/
